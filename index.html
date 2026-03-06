@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<meta charset="UTF-8">
+<title>SOM Atlas</title>
+
+<style>
+
+body{
+    font-family: Arial;
+    margin:40px;
+}
+
+#top{
+    display:flex;
+    gap:40px;
+    align-items:flex-start;
+}
+
+#grid{
+    display:grid;
+    grid-template-columns: repeat(52, 12px);
+    grid-template-rows: repeat(28, 12px);
+    gap:1px;
+}
+
+.cell{
+    width:12px;
+    height:12px;
+    background:#d0d0d0;
+}
+
+.cell:hover{
+    outline:2px solid black;
+}
+
+#controls{
+    min-width:160px;
+}
+
+#bottom{
+    display:flex;
+    gap:40px;
+    margin-top:30px;
+}
+
+#bottom img{
+    width:45%;
+    border:1px solid #aaa;
+}
+
+.info{
+    margin-top:20px;
+    font-size:13px;
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+<div id="top">
+
+<div id="grid"></div>
+
+<div id="controls">
+
+<b>Clusters</b>
+<br><br>
+
+<select id="clusterSelect"></select>
+
+<div class="info">
+
+<div>Cell: <span id="cellId">-</span></div>
+<div>Cluster: <span id="clusterId">-</span></div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div id="bottom">
+
+<img id="heatmap">
+<img id="plot">
+
+</div>
+
+
+<script>
+
+const MAP_X = 52
+const MAP_Y = 28
+
+const grid = document.getElementById("grid")
+
+const cellLabel = document.getElementById("cellId")
+const clusterLabel = document.getElementById("clusterId")
+
+const select = document.getElementById("clusterSelect")
+
+let clusters = {}
+let cellDivs = []
+
+
+
+/* selector clusters */
+
+for(let k=2;k<=150;k++){
+
+    const opt = document.createElement("option")
+
+    opt.value = k
+    opt.text = k + " clusters"
+
+    select.appendChild(opt)
+
+}
+
+select.value = 10
+
+
+
+/* construir grid */
+
+for(let y=0;y<MAP_Y;y++){
+    for(let x=0;x<MAP_X;x++){
+
+        const div = document.createElement("div")
+        div.className = "cell"
+
+        const gridIndex = y*MAP_X + x
+
+        cellDivs.push(div)
+
+        div.onmouseover = function(){
+
+            const cell = (MAP_X - 1 - x)*MAP_Y + (MAP_Y - 1 - y)
+
+            const id4 = cell.toString().padStart(4,"0")
+
+            const xs = cell % MAP_X
+            const ys = Math.floor(cell / MAP_X)
+
+            const x2 = xs.toString().padStart(2,"0")
+            const y2 = ys.toString().padStart(2,"0")
+
+            document.getElementById("plot").src =
+                "plots/weekly_cell_" + id4 + ".png"
+
+            document.getElementById("heatmap").src =
+                "heatmaps/heatmap_x" + x2 + "_y" + y2 + ".png"
+
+            cellLabel.textContent = cell
+
+            const data = clusters[String(select.value)]
+
+            if(data)
+                clusterLabel.textContent = data[cell]
+
+        }
+
+        grid.appendChild(div)
+
+    }
+}
+
+
+
+/* cargar clusters */
+
+fetch("clusters.json")
+.then(r => r.json())
+.then(data => {
+
+    clusters = data
+
+    drawClusters(select.value)
+
+})
+.catch(err => {
+
+    console.log("Error loading clusters.json", err)
+
+})
+
+
+
+/* pintar clusters */
+
+function drawClusters(k){
+
+    const data = clusters[String(k)]
+
+    if(!data) return
+
+    for(let y=0;y<MAP_Y;y++){
+        for(let x=0;x<MAP_X;x++){
+
+            const gridIndex = y*MAP_X + x
+
+            const cell = (MAP_X - 1 - x)*MAP_Y + (MAP_Y - 1 - y)
+
+            const cluster = data[cell]
+
+            const hue = (cluster * 137) % 360
+
+            const color = "hsl(" + hue + ",65%,60%)"
+
+            cellDivs[gridIndex].style.background = color
+
+        }
+    }
+
+}
+
+
+
+/* cambiar clusters */
+
+select.onchange = function(){
+
+    drawClusters(this.value)
+
+}
+
+</script>
+
+</body>
+
+</html>
